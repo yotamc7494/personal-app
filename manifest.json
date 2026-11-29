@@ -1,0 +1,18 @@
+{
+  "name": "Personal OS",
+  "short_name": "Personal OS",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b1120",
+  "theme_color": "#0b1120",
+  "icons": [
+    {
+      "src": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' rx='112' fill='%230b1120'/><circle cx='256' cy='256' r='140' fill='none' stroke='%2338bdf8' stroke-width='36'/><circle cx='256' cy='256' r='44' fill='%2338bdf8'/></svg>",
+      "sizes": "192x192 512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

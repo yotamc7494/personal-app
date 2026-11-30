@@ -1,184 +1,580 @@
 <!DOCTYPE html>
 <html lang="he" dir="rtl">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-  <meta name="theme-color" content="#0b1120">
-  <meta name="mobile-web-app-capable" content="yes">
-  <link rel="manifest" href="./manifest.json">
-  <title>Personal OS</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1120" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Personal App OS</title>
+  <link rel="manifest" href="manifest.json" />
   <style>
-    *{box-sizing:border-box}html,body{margin:0;padding:0;width:100%;height:100%;background:#0b1120;color:#f1f5f9;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow:hidden}
-    #app-frame{position:fixed;inset:0;width:100%;height:100%;border:0;display:none}
-    #setup-view{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:20px;background:#0b1120;z-index:50}
-    .box{width:100%;max-width:400px;background:#151f32;border:1px solid #263348;border-radius:18px;padding:22px}
-    h2{margin:0 0 8px;font-size:20px}p{margin:0 0 16px;font-size:13px;color:#94a3b8;line-height:1.5}
-    label{display:block;font-size:12px;color:#94a3b8;margin-bottom:5px}
-    input{width:100%;background:#0b1120;border:1px solid #263348;color:#f1f5f9;padding:11px 12px;border-radius:10px;font-size:14px;margin-bottom:14px;direction:ltr}
-    button{width:100%;padding:12px;border-radius:12px;border:none;background:#38bdf8;color:#062033;font-size:15px;font-weight:700;cursor:pointer}
-    .sec-btn{margin-top:8px;background:#1e293b;color:#f1f5f9;display:none}
-    #msg{margin-top:12px;font-size:13px;color:#38bdf8;text-align:center}
+    :root {
+      --bg: #0b1120;
+      --card: #151f32;
+      --card2: #1e293b;
+      --accent: #38bdf8;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --border: #263348;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    #appFrame {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: none;
+      background: var(--bg);
+      z-index: 1;
+    }
+    /* Shell Status Banner (visible during initial boot, updates, or watchdog recovery) */
+    .shell-banner {
+      position: fixed;
+      top: calc(env(safe-area-inset-top) + 10px);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 50;
+      background: rgba(21, 31, 50, 0.96);
+      border: 1px solid var(--accent);
+      color: var(--text);
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(10px);
+      white-space: nowrap;
+    }
+    .shell-banner.show { display: flex; }
+    .shell-banner.warn { border-color: var(--warn); color: #fde68a; }
+    .spinner {
+      width: 13px;
+      height: 13px;
+      border: 2px solid rgba(56, 189, 248, 0.28);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+    }
+    .shell-banner.warn .spinner {
+      border-color: rgba(245, 158, 11, 0.28);
+      border-top-color: var(--warn);
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Initial Boot Screen */
+    .boot-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      padding: 24px;
+      text-align: center;
+    }
+    .boot-screen.hidden { display: none; }
+    .boot-logo { font-size: 40px; }
+    .boot-title { font-size: 18px; font-weight: 700; }
+    .boot-sub { font-size: 13px; color: var(--muted); max-width: 280px; line-height: 1.5; }
+
+    /* Shell Connection Setup Modal */
+    .setup-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(0, 0, 0, 0.78);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .setup-bg.open { display: flex; }
+    .setup-card {
+      width: 100%;
+      max-width: 420px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px;
+    }
+    .setup-card h2 {
+      margin: 0 0 6px;
+      font-size: 18px;
+    }
+    .setup-card p {
+      margin: 0 0 16px;
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+    .field { margin-bottom: 12px; }
+    .field label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+    .field input {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-family: inherit;
+      outline: none;
+    }
+    .field input:focus { border-color: var(--accent); }
+    .btn-row { display: flex; gap: 8px; margin-top: 14px; }
+    .btn {
+      flex: 1;
+      padding: 11px;
+      border-radius: 11px;
+      border: none;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-primary { background: var(--accent); color: #062033; }
+    .btn-sec { background: var(--card2); color: var(--text); }
+    .btn-warn { background: rgba(245, 158, 11, 0.16); color: var(--warn); border: 1px solid rgba(245, 158, 11, 0.4); }
   </style>
 </head>
 <body>
-  <iframe id="app-frame"></iframe>
-  <div id="setup-view" style="display:none">
-    <div class="box">
-      <h2>חיבור למסד הנתונים</h2>
-      <p>הגדרה חד-פעמית. הנתונים נשמרים מקומית בטלפון לעבודה מלאה אופליין.</p>
-      <label>Apps Script Web App URL</label>
-      <input id="in-url" type="url" placeholder="https://script.google.com/macros/s/.../exec">
-      <label>קוד PIN אישי</label>
-      <input id="in-pin" type="password" inputmode="numeric" placeholder="1234">
-      <button onclick="saveSetup()">שמור והפעל</button>
-      <button id="cancel-btn" class="sec-btn" onclick="hideSetup()">חזרה לאפליקציה</button>
-      <div id="msg"></div>
+
+  <div id="shellBanner" class="shell-banner">
+    <div class="spinner"></div>
+    <span id="shellBannerText">טוען מערכת...</span>
+  </div>
+
+  <div id="bootScreen" class="boot-screen">
+    <div class="boot-logo">🚀</div>
+    <div class="boot-title">Personal App OS</div>
+    <div class="boot-sub" id="bootSub">מתחבר ל-Google Sheets וטוען את סביבת העבודה...</div>
+  </div>
+
+  <iframe id="appFrame" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals"></iframe>
+
+  <div id="setupModal" class="setup-bg">
+    <div class="setup-card">
+      <h2>⚙️ הגדרות חיבור מעטפת</h2>
+      <p>הזן את כתובת ה-Web App של Google Apps Script ואת קוד הגישה (PIN).</p>
+      <div class="field">
+        <label>Apps Script Web App URL (/exec)</label>
+        <input type="url" id="setupUrl" placeholder="https://script.google.com/macros/s/.../exec" dir="ltr" />
+      </div>
+      <div class="field">
+        <label>קוד PIN</label>
+        <input type="password" id="setupPin" placeholder="Y7494" dir="ltr" />
+      </div>
+      <div class="btn-row">
+        <button type="button" class="btn btn-primary" onclick="saveSetup()">שמור והתחבר</button>
+        <button type="button" class="btn btn-sec" id="closeSetupBtn" onclick="closeSetup()">סגור</button>
+      </div>
+      <div class="btn-row" style="margin-top:8px">
+        <button type="button" class="btn btn-warn" onclick="forceFullReset()">איפוס מטמון ומשיכת גרסה מחדש</button>
+      </div>
     </div>
   </div>
-<script>
-const K={URL:"pos_api_url",PIN:"pos_pin",CODE:"pos_app_code",PREV:"pos_app_code_prev",VER:"pos_app_version",DB:"pos_db_cache",CFG:"pos_config_cache",Q:"pos_sync_queue",SYNC:"pos_last_sync"};
-let syncing=false,bootTimer=null;
-const frame=document.getElementById("app-frame"),setup=document.getElementById("setup-view");
 
-if("serviceWorker"in navigator)navigator.serviceWorker.register("./sw.js").catch(()=>{});
+  <script>
+    const KEYS = {
+      URL: "pos_api_url",
+      PIN: "pos_pin",
+      HTML: "pos_app_html",
+      VER: "pos_app_version",
+      DB: "pos_db_cache",
+      CFG: "pos_config_cache",
+      OPS: "pos_pending_ops"
+    };
 
-function getJson(k,def){try{return JSON.parse(localStorage.getItem(k))??def}catch(e){return def}}
-function setJson(k,v){localStorage.setItem(k,JSON.stringify(v))}
+    const WATCHDOG_TIMEOUT_MS = 4000;
+    const MAX_WATCHDOG_RECOVERIES = 2;
 
-function pushState(){
-  if(!frame.contentWindow)return;
-  frame.contentWindow.postMessage({
-    type:"INIT_STATE",
-    db:getJson(K.DB,{}),
-    config:getJson(K.CFG,[]),
-    status:{
-      online:navigator.onLine,
-      syncing,
-      pendingCount:getJson(K.Q,[]).length,
-      version:Number(localStorage.getItem(K.VER)||1),
-      lastSync:localStorage.getItem(K.SYNC)||""
+    let watchdogTimer = null;
+    let watchdogRecoveries = 0;
+    let appReady = false;
+    let isSyncing = false;
+    let isUpdating = false;
+    let syncDebounceTimer = null;
+
+    function getStoreJson(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch (e) {
+        return fallback;
+      }
     }
-  },"*");
-}
 
-function mountApp(code){
-  if(!code)return;
-  setup.style.display="none";
-  frame.style.display="block";
-  clearTimeout(bootTimer);
-  bootTimer=setTimeout(()=>{
-    const prev=localStorage.getItem(K.PREV);
-    if(prev&&prev!==code){
-      localStorage.setItem(K.CODE,prev);
-      mountApp(prev);
+    function setStoreJson(key, val) {
+      try {
+        localStorage.setItem(key, JSON.stringify(val));
+      } catch (e) {}
     }
-  },4000);
-  frame.srcdoc=code;
-}
 
-function showSetup(allowCancel=false){
-  document.getElementById("in-url").value=localStorage.getItem(K.URL)||"";
-  document.getElementById("in-pin").value=localStorage.getItem(K.PIN)||"";
-  document.getElementById("cancel-btn").style.display=allowCancel?"block":"none";
-  document.getElementById("msg").textContent="";
-  setup.style.display="flex";
-}
-function hideSetup(){setup.style.display="none"}
+    function getCreds() {
+      return {
+        apiUrl: (localStorage.getItem(KEYS.URL) || "").trim(),
+        pin: (localStorage.getItem(KEYS.PIN) || "").trim()
+      };
+    }
 
-async function saveSetup(){
-  const url=document.getElementById("in-url").value.trim();
-  const pin=document.getElementById("in-pin").value.trim();
-  const msg=document.getElementById("msg");
-  if(!url||!pin){msg.textContent="נא למלא כתובת וקוד PIN";return}
-  msg.textContent="מתחבר ומוריד את האפליקציה...";
-  localStorage.setItem(K.URL,url);
-  localStorage.setItem(K.PIN,pin);
-  const ok=await syncAll(true);
-  if(ok)msg.textContent="מחובר!";
-  else msg.textContent="שגיאת חיבור או PIN שגוי — בדוק ונסה שוב";
-}
+    function showBanner(text, isWarn) {
+      const el = document.getElementById("shellBanner");
+      const txt = document.getElementById("shellBannerText");
+      txt.textContent = text;
+      el.classList.toggle("warn", Boolean(isWarn));
+      el.classList.add("show");
+    }
 
-function applyLocalOp(op){
-  const db=getJson(K.DB,{});
-  const list=db[op.sheet]||[];
-  if(op.action==="delete"){
-    db[op.sheet]=list.filter(r=>String(r.id)!==String(op.id));
-  }else{
-    const idx=list.findIndex(r=>String(r.id)===String(op.id));
-    if(idx>=0)list[idx]={...list[idx],...op.row};
-    else list.unshift(op.row);
-    db[op.sheet]=list;
-  }
-  setJson(K.DB,db);
-}
+    function hideBanner() {
+      document.getElementById("shellBanner").classList.remove("show");
+    }
 
-async function flushQueue(){
-  const url=localStorage.getItem(K.URL),pin=localStorage.getItem(K.PIN);
-  const q=getJson(K.Q,[]);
-  if(!url||!pin||!q.length||!navigator.onLine)return true;
-  try{
-    const r=await fetch(url,{
-      method:"POST",
-      headers:{"Content-Type":"text/plain;charset=utf-8"},
-      body:JSON.stringify({action:"syncBatch",pin,ops:q})
+    function buildStatusPayload() {
+      const creds = getCreds();
+      const ops = getStoreJson(KEYS.OPS, []);
+      return {
+        online: navigator.onLine,
+        syncing: isSyncing,
+        updating: isUpdating,
+        pendingCount: Array.isArray(ops) ? ops.length : 0,
+        version: Number(localStorage.getItem(KEYS.VER) || 0),
+        apiUrl: creds.apiUrl,
+        pin: creds.pin
+      };
+    }
+
+    function pushStateToIframe() {
+      const frame = document.getElementById("appFrame");
+      if (!frame || !frame.contentWindow) return;
+      try {
+        frame.contentWindow.postMessage({
+          type: "INIT_STATE",
+          db: getStoreJson(KEYS.DB, {}),
+          config: getStoreJson(KEYS.CFG, []),
+          status: buildStatusPayload()
+        }, "*");
+      } catch (e) {}
+    }
+
+    // ==========================================
+    // Automatic Cache Drop (Preserves Creds & Queue)
+    // ==========================================
+    async function clearRuntimeCaches() {
+      try {
+        if ("caches" in window) {
+          const names = await caches.keys();
+          await Promise.all(names.map(name => caches.delete(name)));
+        }
+      } catch (e) {}
+
+      try {
+        if ("serviceWorker" in navigator) {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(regs.map(reg => reg.unregister()));
+        }
+      } catch (e) {}
+    }
+
+    // ==========================================
+    // 4-Second Watchdog Protection
+    // ==========================================
+    function clearWatchdog() {
+      if (watchdogTimer) {
+        clearTimeout(watchdogTimer);
+        watchdogTimer = null;
+      }
+    }
+
+    function startWatchdog() {
+      clearWatchdog();
+      appReady = false;
+      watchdogTimer = setTimeout(async () => {
+        if (appReady) return;
+        if (watchdogRecoveries >= MAX_WATCHDOG_RECOVERIES) {
+          showBanner("שגיאה בטעינת הממשק — בדוק חיבור או פתח הגדרות", true);
+          return;
+        }
+        watchdogRecoveries++;
+        isUpdating = true;
+        isSyncing = false;
+        showBanner("מעדכן... (שחזור אוטומטי)", true);
+        await clearRuntimeCaches();
+        localStorage.removeItem(KEYS.HTML);
+        localStorage.setItem(KEYS.VER, "0");
+        await syncWithServer({ forceCodeFetch: true });
+      }, WATCHDOG_TIMEOUT_MS);
+    }
+
+    function mountAppHtml(html) {
+      if (!html || typeof html !== "string") return;
+      const frame = document.getElementById("appFrame");
+      document.getElementById("bootScreen").classList.add("hidden");
+      startWatchdog();
+      frame.srcdoc = html;
+    }
+
+    // ==========================================
+    // Apps Script Sync & Version Update Engine
+    // ==========================================
+    async function callAppsScript(payload) {
+      const creds = getCreds();
+      if (!creds.apiUrl || !creds.pin) throw new Error("MISSING_CREDS");
+      const resp = await fetch(creds.apiUrl, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(Object.assign({ pin: creds.pin }, payload))
+      });
+      if (!resp.ok) throw new Error("HTTP " + resp.status);
+      return await resp.json();
+    }
+
+    async function syncWithServer(opts) {
+      opts = opts || {};
+      const creds = getCreds();
+      if (!creds.apiUrl || !creds.pin) {
+        openSetup(true);
+        return;
+      }
+      if (!navigator.onLine) {
+        isSyncing = false;
+        isUpdating = false;
+        hideBanner();
+        pushStateToIframe();
+        return;
+      }
+      if (isSyncing && !opts.forceCodeFetch) return;
+
+      isSyncing = true;
+      if (opts.forceCodeFetch) {
+        isUpdating = true;
+        showBanner("מעדכן...", false);
+      } else if (!appReady) {
+        showBanner("טוען נתונים...", false);
+      }
+      pushStateToIframe();
+
+      const localVer = opts.forceCodeFetch ? 0 : Number(localStorage.getItem(KEYS.VER) || 0);
+      const opsSnapshot = getStoreJson(KEYS.OPS, []);
+
+      try {
+        let res = await callAppsScript({
+          action: "sync",
+          client_version: localVer,
+          ops: opsSnapshot
+        });
+
+        if (!res || res.ok === false) {
+          throw new Error((res && res.error) || "שגיאת סנכרון מול השרת");
+        }
+
+        // Remove acknowledged ops while keeping any new ops queued during flight
+        if (opsSnapshot.length) {
+          const ackIds = new Set(opsSnapshot.map(o => o.op_id));
+          const currentOps = getStoreJson(KEYS.OPS, []);
+          const remaining = currentOps.filter(o => !ackIds.has(o.op_id));
+          setStoreJson(KEYS.OPS, remaining);
+        }
+
+        // Merge server sheets & config
+        const serverSheets = res.sheets || res.db;
+        if (serverSheets && typeof serverSheets === "object") {
+          const mergedDb = Object.assign({}, getStoreJson(KEYS.DB, {}), serverSheets);
+          setStoreJson(KEYS.DB, mergedDb);
+        }
+        if (Array.isArray(res.config)) {
+          setStoreJson(KEYS.CFG, res.config);
+        }
+
+        const remoteVer = Number(res.version || res.app_version || 0);
+        const hasCachedHtml = Boolean(localStorage.getItem(KEYS.HTML));
+        const needsCodeUpdate = opts.forceCodeFetch || !hasCachedHtml || (remoteVer > 0 && remoteVer !== localVer);
+
+        if (needsCodeUpdate) {
+          isSyncing = false;
+          isUpdating = true;
+          showBanner("מעדכן...", false);
+          pushStateToIframe();
+
+          let newHtml = res.html || res.app_html || "";
+          let finalVer = remoteVer;
+
+          // Fallback fetch if sync response omitted HTML payload
+          if (!newHtml) {
+            const codeRes = await callAppsScript({
+              action: "sync",
+              client_version: 0,
+              ops: []
+            });
+            newHtml = (codeRes && (codeRes.html || codeRes.app_html)) || "";
+            finalVer = Number((codeRes && (codeRes.version || codeRes.app_version)) || finalVer || 1);
+          }
+
+          await clearRuntimeCaches();
+
+          if (newHtml) {
+            localStorage.setItem(KEYS.HTML, newHtml);
+            if (finalVer > 0) localStorage.setItem(KEYS.VER, String(finalVer));
+            isUpdating = false;
+            mountAppHtml(newHtml);
+            return;
+          }
+        }
+
+        isSyncing = false;
+        isUpdating = false;
+        hideBanner();
+        pushStateToIframe();
+      } catch (err) {
+        isSyncing = false;
+        isUpdating = false;
+        if (String(err.message || err).toLowerCase().includes("pin")) {
+          hideBanner();
+          openSetup(false);
+        } else {
+          showBanner("מצב אופליין / שגיאת תקשורת", true);
+          setTimeout(hideBanner, 3000);
+          pushStateToIframe();
+        }
+      }
+    }
+
+    // ==========================================
+    // Local Optimistic Mutation Handler
+    // ==========================================
+    function handleLocalMutate(op) {
+      if (!op || !op.sheet) return;
+      const db = getStoreJson(KEYS.DB, {});
+      if (!Array.isArray(db[op.sheet])) db[op.sheet] = [];
+
+      if (op.action === "delete") {
+        db[op.sheet] = db[op.sheet].filter(r => String(r.id) !== String(op.id));
+      } else if (op.row) {
+        const idx = db[op.sheet].findIndex(r => String(r.id) === String(op.id));
+        if (idx >= 0) db[op.sheet][idx] = Object.assign({}, db[op.sheet][idx], op.row);
+        else db[op.sheet].unshift(op.row);
+      }
+      setStoreJson(KEYS.DB, db);
+
+      const ops = getStoreJson(KEYS.OPS, []);
+      ops.push(op);
+      setStoreJson(KEYS.OPS, ops);
+      pushStateToIframe();
+
+      clearTimeout(syncDebounceTimer);
+      const delay = op.action === "delete" ? 4000 : 700;
+      syncDebounceTimer = setTimeout(() => syncWithServer(), delay);
+    }
+
+    // ==========================================
+    // Setup Modal & Emergency Reset
+    // ==========================================
+    function openSetup(isInitial) {
+      const creds = getCreds();
+      document.getElementById("setupUrl").value = creds.apiUrl;
+      document.getElementById("setupPin").value = creds.pin;
+      document.getElementById("closeSetupBtn").style.display = isInitial ? "none" : "block";
+      document.getElementById("setupModal").classList.add("open");
+    }
+
+    function closeSetup() {
+      document.getElementById("setupModal").classList.remove("open");
+    }
+
+    function saveSetup() {
+      const url = document.getElementById("setupUrl").value.trim();
+      const pin = document.getElementById("setupPin").value.trim();
+      if (!url || !pin) {
+        alert("נא למלא כתובת שרת וקוד PIN");
+        return;
+      }
+      localStorage.setItem(KEYS.URL, url);
+      localStorage.setItem(KEYS.PIN, pin);
+      closeSetup();
+      syncWithServer({ forceCodeFetch: !localStorage.getItem(KEYS.HTML) });
+    }
+
+    async function forceFullReset() {
+      closeSetup();
+      watchdogRecoveries = 0;
+      isUpdating = true;
+      showBanner("מעדכן...", false);
+      await clearRuntimeCaches();
+      localStorage.removeItem(KEYS.HTML);
+      localStorage.setItem(KEYS.VER, "0");
+      await syncWithServer({ forceCodeFetch: true });
+    }
+
+    // ==========================================
+    // Events & Boot
+    // ==========================================
+    window.addEventListener("message", event => {
+      const msg = event.data || {};
+      if (msg.type === "APP_READY") {
+        appReady = true;
+        watchdogRecoveries = 0;
+        clearWatchdog();
+        if (!isSyncing && !isUpdating) hideBanner();
+        pushStateToIframe();
+      } else if (msg.type === "MUTATE") {
+        handleLocalMutate(msg.op);
+      } else if (msg.type === "SYNC_NOW") {
+        syncWithServer();
+      } else if (msg.type === "OPEN_SETTINGS") {
+        openSetup(false);
+      }
     });
-    const res=await r.json();
-    if(!res.ok)return false;
-    const done=new Set(res.appliedIds||[]);
-    const rem=getJson(K.Q,[]).filter(item=>!done.has(item.op_id));
-    setJson(K.Q,rem);
-    if(!rem.length&&res.sheets)setJson(K.DB,res.sheets);
-    return true;
-  }catch(e){return false}
-}
 
-async function syncAll(forceBootstrap=false){
-  const url=localStorage.getItem(K.URL),pin=localStorage.getItem(K.PIN);
-  if(!url||!pin)return false;
-  if(!navigator.onLine){pushState();return false}
-  syncing=true;pushState();
-  try{
-    await flushQueue();
-    const curVer=forceBootstrap?0:Number(localStorage.getItem(K.VER)||0);
-    const r=await fetch(`${url}?action=bootstrap&pin=${encodeURIComponent(pin)}&clientVersion=${curVer}`);
-    const data=await r.json();
-    if(!data.ok)return false;
-    if(data.config)setJson(K.CFG,data.config);
-    if(data.sheets&&!getJson(K.Q,[]).length)setJson(K.DB,data.sheets);
-    localStorage.setItem(K.SYNC,data.serverTime||new Date().toISOString());
-    if(data.codeUpdated&&data.appCode){
-      const old=localStorage.getItem(K.CODE);
-      if(old)localStorage.setItem(K.PREV,old);
-      localStorage.setItem(K.CODE,data.appCode);
-      localStorage.setItem(K.VER,String(data.version||1));
-      mountApp(data.appCode);
+    window.addEventListener("online", () => {
+      pushStateToIframe();
+      syncWithServer();
+    });
+
+    window.addEventListener("offline", () => {
+      isSyncing = false;
+      isUpdating = false;
+      hideBanner();
+      pushStateToIframe();
+    });
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("sw.js").catch(() => {});
     }
-    return true;
-  }catch(e){return false}
-  finally{syncing=false;pushState()}
-}
 
-window.addEventListener("message",e=>{
-  const d=e.data||{};
-  if(d.type==="APP_READY"){clearTimeout(bootTimer);pushState()}
-  else if(d.type==="MUTATE"&&d.op){
-    applyLocalOp(d.op);
-    const q=getJson(K.Q,[]);q.push(d.op);setJson(K.Q,q);
-    pushState();
-    syncAll(false);
-  }
-  else if(d.type==="SYNC_NOW")syncAll(false);
-  else if(d.type==="OPEN_SETTINGS")showSetup(true);
-});
-window.addEventListener("online",()=>syncAll(false));
-window.addEventListener("offline",pushState);
-
-(function boot(){
-  const url=localStorage.getItem(K.URL),pin=localStorage.getItem(K.PIN),code=localStorage.getItem(K.CODE);
-  if(!url||!pin){showSetup(false);return}
-  if(code){mountApp(code);syncAll(false)}
-  else{showSetup(false);syncAll(true)}
-})();
-</script>
+    (function boot() {
+      const creds = getCreds();
+      const cachedHtml = localStorage.getItem(KEYS.HTML);
+      if (cachedHtml) {
+        mountAppHtml(cachedHtml);
+      }
+      if (!creds.apiUrl || !creds.pin) {
+        openSetup(!cachedHtml);
+      } else {
+        syncWithServer({ forceCodeFetch: !cachedHtml });
+      }
+    })();
+  </script>
 </body>
 </html>

@@ -40,7 +40,6 @@
       background: var(--bg);
       z-index: 1;
     }
-    /* Shell Status Banner (visible during initial boot, updates, or watchdog recovery) */
     .shell-banner {
       position: fixed;
       top: calc(env(safe-area-inset-top) + 10px);
@@ -77,7 +76,6 @@
     }
     @keyframes spin { to { transform: rotate(360deg); } }
 
-    /* Initial Boot Screen */
     .boot-screen {
       position: fixed;
       inset: 0;
@@ -94,9 +92,19 @@
     .boot-screen.hidden { display: none; }
     .boot-logo { font-size: 40px; }
     .boot-title { font-size: 18px; font-weight: 700; }
-    .boot-sub { font-size: 13px; color: var(--muted); max-width: 280px; line-height: 1.5; }
+    .boot-sub { font-size: 13px; color: var(--muted); max-width: 290px; line-height: 1.5; }
+    .boot-btn {
+      margin-top: 8px;
+      padding: 10px 16px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card2);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
 
-    /* Shell Connection Setup Modal */
     .setup-bg {
       position: fixed;
       inset: 0;
@@ -116,23 +124,10 @@
       border-radius: 18px;
       padding: 20px;
     }
-    .setup-card h2 {
-      margin: 0 0 6px;
-      font-size: 18px;
-    }
-    .setup-card p {
-      margin: 0 0 16px;
-      font-size: 13px;
-      color: var(--muted);
-      line-height: 1.45;
-    }
+    .setup-card h2 { margin: 0 0 6px; font-size: 18px; }
+    .setup-card p { margin: 0 0 16px; font-size: 13px; color: var(--muted); line-height: 1.45; }
     .field { margin-bottom: 12px; }
-    .field label {
-      display: block;
-      font-size: 12px;
-      color: var(--muted);
-      margin-bottom: 5px;
-    }
+    .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
     .field input {
       width: 100%;
       background: var(--bg);
@@ -171,6 +166,7 @@
     <div class="boot-logo">🚀</div>
     <div class="boot-title">Personal App OS</div>
     <div class="boot-sub" id="bootSub">מתחבר ל-Google Sheets וטוען את סביבת העבודה...</div>
+    <button type="button" class="boot-btn" onclick="openSetup(false)">הגדרות חיבור</button>
   </div>
 
   <iframe id="appFrame" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals"></iframe>
@@ -252,6 +248,11 @@
       document.getElementById("shellBanner").classList.remove("show");
     }
 
+    function setBootMessage(text) {
+      const el = document.getElementById("bootSub");
+      if (el) el.textContent = text;
+    }
+
     function buildStatusPayload() {
       const creds = getCreds();
       const ops = getStoreJson(KEYS.OPS, []);
@@ -280,7 +281,7 @@
     }
 
     // ==========================================
-    // Automatic Cache Drop (Preserves Creds & Queue)
+    // ניקוי מטמון אוטומטי (שומר על URL, PIN ותור ops)
     // ==========================================
     async function clearRuntimeCaches() {
       try {
@@ -299,7 +300,7 @@
     }
 
     // ==========================================
-    // 4-Second Watchdog Protection
+    // מנגנון Watchdog של 4 שניות
     // ==========================================
     function clearWatchdog() {
       if (watchdogTimer) {
@@ -314,7 +315,7 @@
       watchdogTimer = setTimeout(async () => {
         if (appReady) return;
         if (watchdogRecoveries >= MAX_WATCHDOG_RECOVERIES) {
-          showBanner("שגיאה בטעינת הממשק — בדוק חיבור או פתח הגדרות", true);
+          showBanner("שגיאה בטעינת הממשק — פתח הגדרות", true);
           return;
         }
         watchdogRecoveries++;
@@ -337,18 +338,41 @@
     }
 
     // ==========================================
-    // Apps Script Sync & Version Update Engine
+    // תקשורת מול Code.gs: POST עבור ops, GET עבור סנכרון וקוד
     // ==========================================
-    async function callAppsScript(payload) {
-      const creds = getCreds();
-      if (!creds.apiUrl || !creds.pin) throw new Error("MISSING_CREDS");
+    async function flushPendingOps(creds) {
+      const opsSnapshot = getStoreJson(KEYS.OPS, []);
+      if (!opsSnapshot.length) return;
+
       const resp = await fetch(creds.apiUrl, {
         method: "POST",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify(Object.assign({ pin: creds.pin }, payload))
+        body: JSON.stringify({
+          pin: creds.pin,
+          ops: opsSnapshot
+        })
       });
-      if (!resp.ok) throw new Error("HTTP " + resp.status);
-      return await resp.json();
+      if (!resp.ok) throw new Error("POST HTTP " + resp.status);
+      const postRes = await resp.json();
+      if (!postRes || postRes.ok === false) {
+        throw new Error((postRes && postRes.error) || "POST_SYNC_ERROR");
+      }
+
+      const ackSet = new Set(Array.isArray(postRes.appliedIds) ? postRes.appliedIds : opsSnapshot.map(o => o.op_id));
+      const currentOps = getStoreJson(KEYS.OPS, []);
+      setStoreJson(KEYS.OPS, currentOps.filter(o => !ackSet.has(o.op_id)));
+    }
+
+    async function fetchServerState(creds, clientVersion) {
+      const sep = creds.apiUrl.includes("?") ? "&" : "?";
+      const url = `${creds.apiUrl}${sep}pin=${encodeURIComponent(creds.pin)}&clientVersion=${encodeURIComponent(clientVersion)}&t=${Date.now()}`;
+      const resp = await fetch(url, { method: "GET", cache: "no-store" });
+      if (!resp.ok) throw new Error("GET HTTP " + resp.status);
+      const data = await resp.json();
+      if (!data || data.ok === false) {
+        throw new Error((data && data.error) || "GET_SYNC_ERROR");
+      }
+      return data;
     }
 
     async function syncWithServer(opts) {
@@ -367,80 +391,57 @@
       }
       if (isSyncing && !opts.forceCodeFetch) return;
 
+      const hasCachedHtml = Boolean(localStorage.getItem(KEYS.HTML));
+      const localVer = (opts.forceCodeFetch || !hasCachedHtml) ? 0 : Number(localStorage.getItem(KEYS.VER) || 0);
+
       isSyncing = true;
-      if (opts.forceCodeFetch) {
+      if (localVer === 0) {
         isUpdating = true;
         showBanner("מעדכן...", false);
       } else if (!appReady) {
-        showBanner("טוען נתונים...", false);
+        showBanner("מסנכרן...", false);
       }
       pushStateToIframe();
 
-      const localVer = opts.forceCodeFetch ? 0 : Number(localStorage.getItem(KEYS.VER) || 0);
-      const opsSnapshot = getStoreJson(KEYS.OPS, []);
-
       try {
-        let res = await callAppsScript({
-          action: "sync",
-          client_version: localVer,
-          ops: opsSnapshot
-        });
+        // 1. שליחת שינויים מקומיים אם קיימים (doPost)
+        await flushPendingOps(creds);
 
-        if (!res || res.ok === false) {
-          throw new Error((res && res.error) || "שגיאת סנכרון מול השרת");
-        }
+        // 2. משיכת מצב ובדיקת גרסה (doGet)
+        const res = await fetchServerState(creds, localVer);
 
-        // Remove acknowledged ops while keeping any new ops queued during flight
-        if (opsSnapshot.length) {
-          const ackIds = new Set(opsSnapshot.map(o => o.op_id));
-          const currentOps = getStoreJson(KEYS.OPS, []);
-          const remaining = currentOps.filter(o => !ackIds.has(o.op_id));
-          setStoreJson(KEYS.OPS, remaining);
-        }
-
-        // Merge server sheets & config
-        const serverSheets = res.sheets || res.db;
-        if (serverSheets && typeof serverSheets === "object") {
-          const mergedDb = Object.assign({}, getStoreJson(KEYS.DB, {}), serverSheets);
+        if (res.sheets && typeof res.sheets === "object") {
+          const mergedDb = Object.assign({}, getStoreJson(KEYS.DB, {}), res.sheets);
           setStoreJson(KEYS.DB, mergedDb);
         }
         if (Array.isArray(res.config)) {
           setStoreJson(KEYS.CFG, res.config);
         }
 
-        const remoteVer = Number(res.version || res.app_version || 0);
-        const hasCachedHtml = Boolean(localStorage.getItem(KEYS.HTML));
-        const needsCodeUpdate = opts.forceCodeFetch || !hasCachedHtml || (remoteVer > 0 && remoteVer !== localVer);
+        const remoteVer = Number(res.version || 0);
+        const hasNewCode = Boolean((res.codeUpdated || localVer === 0) && res.appCode);
 
-        if (needsCodeUpdate) {
+        if (hasNewCode) {
           isSyncing = false;
           isUpdating = true;
           showBanner("מעדכן...", false);
           pushStateToIframe();
 
-          let newHtml = res.html || res.app_html || "";
-          let finalVer = remoteVer;
-
-          // Fallback fetch if sync response omitted HTML payload
-          if (!newHtml) {
-            const codeRes = await callAppsScript({
-              action: "sync",
-              client_version: 0,
-              ops: []
-            });
-            newHtml = (codeRes && (codeRes.html || codeRes.app_html)) || "";
-            finalVer = Number((codeRes && (codeRes.version || codeRes.app_version)) || finalVer || 1);
-          }
-
           await clearRuntimeCaches();
+          localStorage.setItem(KEYS.HTML, res.appCode);
+          if (remoteVer > 0) localStorage.setItem(KEYS.VER, String(remoteVer));
+          isUpdating = false;
+          mountAppHtml(res.appCode);
+          return;
+        }
 
-          if (newHtml) {
-            localStorage.setItem(KEYS.HTML, newHtml);
-            if (finalVer > 0) localStorage.setItem(KEYS.VER, String(finalVer));
-            isUpdating = false;
-            mountAppHtml(newHtml);
-            return;
-          }
+        // הגנה מפני מצב שאין קוד במטמון וגם השרת החזיר קוד ריק
+        if (!localStorage.getItem(KEYS.HTML)) {
+          isSyncing = false;
+          isUpdating = false;
+          setBootMessage("לא נמצא קוד אפליקציה בגיליון (_AppCode). בדוק את טאב _AppCode.");
+          showBanner("שגיאה: קוד אפליקציה ריק בשרת", true);
+          return;
         }
 
         isSyncing = false;
@@ -450,19 +451,22 @@
       } catch (err) {
         isSyncing = false;
         isUpdating = false;
-        if (String(err.message || err).toLowerCase().includes("pin")) {
+        const msg = String(err.message || err);
+        if (msg.includes("INVALID_PIN")) {
           hideBanner();
+          setBootMessage("קוד PIN שגוי. עדכן בהגדרות החיבור.");
           openSetup(false);
         } else {
-          showBanner("מצב אופליין / שגיאת תקשורת", true);
-          setTimeout(hideBanner, 3000);
+          setBootMessage("שגיאת תקשורת מול השרת: " + msg);
+          showBanner("שגיאת תקשורת מול השרת", true);
+          setTimeout(hideBanner, 3500);
           pushStateToIframe();
         }
       }
     }
 
     // ==========================================
-    // Local Optimistic Mutation Handler
+    // שמירה אופטימית מקומית (MUTATE)
     // ==========================================
     function handleLocalMutate(op) {
       if (!op || !op.sheet) return;
@@ -489,7 +493,7 @@
     }
 
     // ==========================================
-    // Setup Modal & Emergency Reset
+    // חלון הגדרות חיבור
     // ==========================================
     function openSetup(isInitial) {
       const creds = getCreds();
@@ -528,7 +532,7 @@
     }
 
     // ==========================================
-    // Events & Boot
+    // אירועים ואתחול
     // ==========================================
     window.addEventListener("message", event => {
       const msg = event.data || {};

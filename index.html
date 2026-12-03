@@ -286,7 +286,7 @@
         <button type="button" class="btn btn-sec" id="closeSetupBtn" onclick="closeSetup()">סגור</button>
       </div>
       <div class="btn-row" style="margin-top:8px">
-        <button type="button" class="btn btn-warn" onclick="forceFullReset()">איפוס מטמון ומשיכת גרסה מחדש</button>
+        <button type="button" class="btn btn-warn" onclick="forceFullReset(true)">איפוס מטמון ומשיכת גרסה מחדש</button>
       </div>
     </div>
   </div>
@@ -378,14 +378,30 @@
       } catch (e) {}
     }
 
+    function isShoppingImageCacheName(name) {
+      return Boolean(
+        name && (
+          name === "pos_shopping_images_v2" ||
+          name.indexOf("pos_shopping_images") === 0 ||
+          name.indexOf("pos_images_") === 0
+        )
+      );
+    }
+
     // ==========================================
-    // ניקוי מטמון אוטומטי (שומר על URL, PIN ותור ops)
+    // ניקוי מטמון אוטומטי (שומר על קאש תמונות בעדכון רגיל)
     // ==========================================
-    async function clearRuntimeCaches() {
+    async function clearRuntimeCaches(includeImages) {
+      const clearImages = includeImages === true;
       try {
         if ("caches" in window) {
           const names = await caches.keys();
-          await Promise.all(names.map(name => caches.delete(name)));
+          await Promise.all(names.map(name => {
+            if (!clearImages && isShoppingImageCacheName(name)) {
+              return Promise.resolve(false);
+            }
+            return caches.delete(name);
+          }));
         }
       } catch (e) {}
 
@@ -439,7 +455,7 @@
         isUpdating = true;
         isSyncing = false;
         showBanner("מעדכן... (שחזור אוטומטי)", true);
-        await clearRuntimeCaches();
+        await clearRuntimeCaches(false);
         localStorage.removeItem(KEYS.HTML);
         localStorage.setItem(KEYS.VER, "0");
         await syncWithServer({ forceCodeFetch: true });
@@ -541,7 +557,7 @@
           showBanner("מעדכן...", false);
           pushStateToIframe();
 
-          await clearRuntimeCaches();
+          await clearRuntimeCaches(false);
           localStorage.setItem(KEYS.HTML, res.appCode);
           if (remoteVer > 0) localStorage.setItem(KEYS.VER, String(remoteVer));
           isUpdating = false;
@@ -633,15 +649,20 @@
       syncWithServer({ forceCodeFetch: !localStorage.getItem(KEYS.HTML) });
     }
 
-    async function forceFullReset() {
+    async function forceFullReset(includeImages) {
+      const clearImages = includeImages === true;
       closeSetup();
       watchdogRecoveries = 0;
       isUpdating = true;
       showBanner("מעדכן...", false);
       await clearServerCache();
-      await clearRuntimeCaches();
+      await clearRuntimeCaches(clearImages);
       localStorage.removeItem(KEYS.HTML);
       localStorage.setItem(KEYS.VER, "0");
+      if (clearImages) {
+        try { localStorage.removeItem("pos_shopping_data_v2"); } catch (e) {}
+        try { localStorage.removeItem("pos_img_cached_keys_v1"); } catch (e) {}
+      }
       await syncWithServer({ forceCodeFetch: true });
     }
 
@@ -663,7 +684,8 @@
       } else if (msg.type === "OPEN_SETTINGS") {
         openSetup(false);
       } else if (msg.type === "DROP_CACHE") {
-        forceFullReset();
+        const clearImages = Boolean(msg.includeImages === true || msg.clearImages === true || msg.keepImages === false);
+        forceFullReset(clearImages);
       }
     });
 

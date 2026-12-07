@@ -294,12 +294,10 @@
       PIN: "pos_pin",
       HTML: "pos_app_html",
       VER: "pos_app_version",
-      CHANNEL: "pos_channel",
       DB: "pos_db_cache",
       CFG: "pos_config_cache",
       OPS: "pos_pending_ops"
     };
-
 
     const WATCHDOG_TIMEOUT_MS = 4000;
     const MAX_WATCHDOG_RECOVERIES = 2;
@@ -334,14 +332,12 @@
     }
 
     function showBanner(text, isWarn) {
-      if (appReady && !isWarn) return;
       const el = document.getElementById("shellBanner");
       const txt = document.getElementById("shellBannerText");
       txt.textContent = text;
       el.classList.toggle("warn", Boolean(isWarn));
       el.classList.add("show");
     }
-
 
     function hideBanner() {
       document.getElementById("shellBanner").classList.remove("show");
@@ -362,8 +358,7 @@
         pendingCount: Array.isArray(ops) ? ops.length : 0,
         version: Number(localStorage.getItem(KEYS.VER) || 0),
         apiUrl: creds.apiUrl,
-        pin: creds.pin,
-        channel: localStorage.getItem(KEYS.CHANNEL) || ""
+        pin: creds.pin
       };
     }
 
@@ -373,6 +368,7 @@
       try {
         frame.contentWindow.postMessage({
           type: "INIT_STATE",
+          launchSearch: window.location.search || "",
           db: getStoreJson(KEYS.DB, {}),
           config: getStoreJson(KEYS.CFG, []),
           status: buildStatusPayload()
@@ -542,7 +538,7 @@
       try {
         await flushPendingOps(creds);
         const res = await fetchServerState(creds, localVer);
-        if (res.channel) localStorage.setItem(KEYS.CHANNEL, String(res.channel));
+
         if (res.sheets && typeof res.sheets === "object") {
           const mergedDb = Object.assign({}, getStoreJson(KEYS.DB, {}), res.sheets);
           setStoreJson(KEYS.DB, mergedDb);
@@ -703,14 +699,6 @@
       hideBanner();
       pushStateToIframe();
     });
-
-    document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible" && navigator.onLine) {
-        const ops = getStoreJson(KEYS.OPS, []);
-        if (ops.length) syncWithServer();
-      }
-    });
-
 
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("sw.js").catch(() => {});

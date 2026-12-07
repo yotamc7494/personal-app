@@ -1,4 +1,4 @@
-const CACHE = "pos-shell-v2";
+const CACHE = "pos-shell-v3";
 const CORE_ASSETS = ["./", "./index.html", "./manifest.json"];
 const OPTIONAL_ASSETS = ["./icon.svg", "./icon-192.png"];
 

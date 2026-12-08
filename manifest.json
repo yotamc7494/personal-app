@@ -49,36 +49,12 @@
   ],
   "shortcuts": [
     {
-      "name": "תנועה חדשה",
-      "short_name": "תנועה",
-      "url": "./?quick=tx",
-      "icons": [
-        {
-          "src": "./icon-shortcut-tx.png",
-          "sizes": "192x192",
-          "type": "image/png"
-        }
-      ]
-    },
-    {
       "name": "הוצאה במט״ח",
       "short_name": "מט״ח",
       "url": "./?quick=foreign",
       "icons": [
         {
           "src": "./icon-shortcut-foreign.png",
-          "sizes": "192x192",
-          "type": "image/png"
-        }
-      ]
-    },
-    {
-      "name": "משימה חדשה",
-      "short_name": "משימה",
-      "url": "./?quick=mytask",
-      "icons": [
-        {
-          "src": "./icon-shortcut-mytask.png",
           "sizes": "192x192",
           "type": "image/png"
         }
@@ -97,12 +73,24 @@
       ]
     },
     {
-      "name": "אימון חדש",
-      "short_name": "אימון",
-      "url": "./?screen=fitness&tab=new",
+      "name": "תנועה חדשה",
+      "short_name": "תנועה",
+      "url": "./?quick=tx",
       "icons": [
         {
-          "src": "./icon-shortcut-fit.png",
+          "src": "./icon-shortcut-tx.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "משימה חדשה",
+      "short_name": "משימה",
+      "url": "./?quick=mytask",
+      "icons": [
+        {
+          "src": "./icon-shortcut-mytask.png",
           "sizes": "192x192",
           "type": "image/png"
         }

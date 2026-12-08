@@ -750,7 +750,19 @@
           post({ type: "PUSH_TOKEN_ERR", error: "לא ניתנה הרשאה להתראות במכשיר" });
           return;
         }
-        const cfg = typeof webConfig === "string" ? JSON.parse(webConfig) : webConfig;
+        let cfg = webConfig;
+        if (typeof webConfig === "string") {
+          let rawCfg = webConfig.trim().replace(/^const\s+\w+\s*=\s*/, "").replace(/;\s*$/, "");
+          try {
+            cfg = JSON.parse(rawCfg);
+          } catch (eJson) {
+            const fixedJson = rawCfg
+              .replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":')
+              .replace(/'([^']*)'/g, '"$1"')
+              .replace(/,\s*([}\]])/g, '$1');
+            cfg = JSON.parse(fixedJson);
+          }
+        }
         if (!cfg || !cfg.apiKey || !cfg.projectId || !vapidKey) {
           post({ type: "PUSH_TOKEN_ERR", error: "חסרות הגדרות Firebase בשרת (_ServerConfig)" });
           return;

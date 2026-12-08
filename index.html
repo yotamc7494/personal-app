@@ -779,6 +779,27 @@
             new Promise((_, rej) => setTimeout(() => rej(new Error("Service Worker לא מוכן עדיין — רענן את האפליקציה ונסה שוב")), 8000))
           ]);
         }
+        if (!window._posFcmOnMsgAttached && typeof messaging.onMessage === "function") {
+          window._posFcmOnMsgAttached = true;
+          messaging.onMessage((payload) => {
+            try {
+              const notif = (payload && payload.notification) || {};
+              const data = (payload && payload.data) || {};
+              const title = notif.title || data.title || "Node — Personal OS";
+              const body = notif.body || data.body || "";
+              if (reg && typeof reg.showNotification === "function") {
+                reg.showNotification(title, {
+                  body,
+                  icon: "./icon-192.png",
+                  badge: "./icon-192.png",
+                  dir: "rtl",
+                  lang: "he",
+                  data: { url: data.url || "./" }
+                });
+              }
+            } catch (e) {}
+          });
+        }
         const token = await messaging.getToken({ vapidKey: String(vapidKey), serviceWorkerRegistration: reg });
         if (!token) {
           post({ type: "PUSH_TOKEN_ERR", error: "לא התקבל Token מ-Firebase" });

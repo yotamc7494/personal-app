@@ -1,4 +1,4 @@
-const CACHE = "pos-shell-v9";
+const CACHE = "pos-shell-v10";
 const CORE_ASSETS = ["./", "./index.html", "./manifest.json"];
 const OPTIONAL_ASSETS = ["./icon.svg", "./icon-192.png", "./icon-shortcut-tx.png", "./icon-shortcut-shop.png", "./icon-shortcut-task.png", "./icon-shortcut-fit.png", "./icon-shortcut-foreign.png", "./icon-shortcut-mytask.png"];
 

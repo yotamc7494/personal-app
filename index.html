@@ -681,6 +681,8 @@
       } else if (msg.type === "ALLOW_EXIT") {
         allowAppExit = true;
         try { history.go(-2); } catch (e) { window.close(); }
+      } else if (msg.type === "PUSH_SUBSCRIBE") {
+        handlePushSubscribe(msg.webConfig, msg.vapidKey);
       } else if (msg.type === "SYNC_NOW") {
         syncWithServer();
       } else if (msg.type === "OPEN_SETTINGS") {
@@ -721,6 +723,53 @@
         try { frame.contentWindow.postMessage({ type: "GO_BACK" }, "*"); } catch (e) {}
       }
     });
+
+    function loadExternalScript(src) {
+      return new Promise((resolve, reject) => {
+        if (document.querySelector('script[src="' + src + '"]')) return resolve();
+        const s = document.createElement("script");
+        s.src = src;
+        s.onload = resolve;
+        s.onerror = reject;
+        document.head.appendChild(s);
+      });
+    }
+
+    async function handlePushSubscribe(webConfig, vapidKey) {
+      const frame = document.getElementById("appFrame");
+      const post = (obj) => {
+        try { if (frame && frame.contentWindow) frame.contentWindow.postMessage(obj, "*"); } catch (e) {}
+      };
+      try {
+        if (!("Notification" in window) || !("serviceWorker" in navigator)) {
+          post({ type: "PUSH_TOKEN_ERR", error: "הדפדפן אינו תומך בהתראות Push (באייפון יש להתקין למסך הבית)" });
+          return;
+        }
+        const perm = await Notification.requestPermission();
+        if (perm !== "granted") {
+          post({ type: "PUSH_TOKEN_ERR", error: "לא ניתנה הרשאה להתראות במכשיר" });
+          return;
+        }
+        const cfg = typeof webConfig === "string" ? JSON.parse(webConfig) : webConfig;
+        if (!cfg || !cfg.apiKey || !cfg.projectId || !vapidKey) {
+          post({ type: "PUSH_TOKEN_ERR", error: "חסרות הגדרות Firebase בשרת (_ServerConfig)" });
+          return;
+        }
+        await loadExternalScript("https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js");
+        await loadExternalScript("https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging-compat.js");
+        if (!firebase.apps.length) firebase.initializeApp(cfg);
+        const messaging = firebase.messaging();
+        const reg = await navigator.serviceWorker.ready;
+        const token = await messaging.getToken({ vapidKey: String(vapidKey), serviceWorkerRegistration: reg });
+        if (!token) {
+          post({ type: "PUSH_TOKEN_ERR", error: "לא התקבל Token מ-Firebase" });
+          return;
+        }
+        post({ type: "PUSH_TOKEN_READY", token: token, tzOffsetMin: new Date().getTimezoneOffset() });
+      } catch (err) {
+        post({ type: "PUSH_TOKEN_ERR", error: String(err && err.message || err) });
+      }
+    }
 
     (function boot() {
       const creds = getCreds();

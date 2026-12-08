@@ -61,12 +61,12 @@
       ]
     },
     {
-      "name": "הוספה לקניות",
-      "short_name": "קניות",
-      "url": "./?quick=shopping",
+      "name": "הוצאה במט״ח",
+      "short_name": "מט״ח",
+      "url": "./?quick=foreign",
       "icons": [
         {
-          "src": "./icon-shortcut-shop.png",
+          "src": "./icon-shortcut-foreign.png",
           "sizes": "192x192",
           "type": "image/png"
         }
@@ -75,10 +75,22 @@
     {
       "name": "משימה חדשה",
       "short_name": "משימה",
-      "url": "./?quick=task",
+      "url": "./?quick=mytask",
       "icons": [
         {
-          "src": "./icon-shortcut-task.png",
+          "src": "./icon-shortcut-mytask.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "הוספה לקניות",
+      "short_name": "קניות",
+      "url": "./?quick=shopping",
+      "icons": [
+        {
+          "src": "./icon-shortcut-shop.png",
           "sizes": "192x192",
           "type": "image/png"
         }

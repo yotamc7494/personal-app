@@ -678,6 +678,9 @@
         pushStateToIframe();
       } else if (msg.type === "MUTATE") {
         handleLocalMutate(msg.op);
+      } else if (msg.type === "ALLOW_EXIT") {
+        allowAppExit = true;
+        try { history.go(-2); } catch (e) { window.close(); }
       } else if (msg.type === "SYNC_NOW") {
         syncWithServer();
       } else if (msg.type === "OPEN_SETTINGS") {
@@ -703,6 +706,21 @@
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("sw.js").catch(() => {});
     }
+
+    let allowAppExit = false;
+    try {
+      history.replaceState({ posRoot: true }, "");
+      history.pushState({ posGuard: true }, "");
+    } catch (e) {}
+
+    window.addEventListener("popstate", () => {
+      if (allowAppExit) return;
+      try { history.pushState({ posGuard: true }, ""); } catch (e) {}
+      const frame = document.getElementById("appFrame");
+      if (frame && frame.contentWindow && appReady) {
+        try { frame.contentWindow.postMessage({ type: "GO_BACK" }, "*"); } catch (e) {}
+      }
+    });
 
     (function boot() {
       const creds = getCreds();

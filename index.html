@@ -759,7 +759,14 @@
         await loadExternalScript("https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging-compat.js");
         if (!firebase.apps.length) firebase.initializeApp(cfg);
         const messaging = firebase.messaging();
-        const reg = await navigator.serviceWorker.ready;
+        let reg = await navigator.serviceWorker.getRegistration("./");
+        if (!reg) reg = await navigator.serviceWorker.register("./sw.js");
+        if (!reg.active) {
+          await Promise.race([
+            navigator.serviceWorker.ready,
+            new Promise((_, rej) => setTimeout(() => rej(new Error("Service Worker לא מוכן עדיין — רענן את האפליקציה ונסה שוב")), 8000))
+          ]);
+        }
         const token = await messaging.getToken({ vapidKey: String(vapidKey), serviceWorkerRegistration: reg });
         if (!token) {
           post({ type: "PUSH_TOKEN_ERR", error: "לא התקבל Token מ-Firebase" });
